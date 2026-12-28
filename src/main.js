@@ -4,6 +4,7 @@ const orders = [
     { id: 1001, platform: "Shopify", status: "Pending" },
     { id: 1002, platform: "Amazon", status: "Completed" },
     { id: 1003, platform: "Etsy", status: "Pending" },
+    { id: 1004, platform: "Shopify", status: "Pending" },
 ];
 
 function render() {
@@ -14,7 +15,7 @@ function render() {
     document.querySelector("#app").innerHTML = `
         <header>
             <h1>Order Management - version 2</h1>
-            <span>v1.0.0</span>
+            <span>v1.1.0</span>
         </header>
 
         <section class="stats">
