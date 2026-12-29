@@ -1,4 +1,5 @@
 import "./style.css";
+const APP_ENV = import.meta.env.VITE_APP_ENV ?? "Unknown";
 
 const orders = [
     { id: 1001, platform: "Shopify", status: "Pending" },
@@ -49,7 +50,7 @@ function render() {
     document.querySelector("#app").innerHTML = `
         <header>
             <h1>Order Management - version 2</h1>
-            <span>v1.1.1</span>
+            <span>v1.1.1 | ${APP_ENV}</span>
         </header>
 
         <section class="stats">
