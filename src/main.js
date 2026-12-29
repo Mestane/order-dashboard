@@ -1,12 +1,7 @@
 import "./style.css";
 const APP_ENV = import.meta.env.VITE_APP_ENV ?? "Unknown";
 
-const orders = [
-    { id: 1001, platform: "Shopify", status: "Pending" },
-    { id: 1002, platform: "Amazon", status: "Completed" },
-    { id: 1003, platform: "Etsy", status: "Pending" },
-    { id: 1004, platform: "Shopify", status: "Pending" },
-];
+let orders = [];
 
 const STORAGE_KEY = "order-dashboard:completed-orders";
 
@@ -39,8 +34,6 @@ function saveOrderStatuses() {
         console.warn("Failed to save order statuses:", error);
     }
 }
-
-loadOrderStatuses();
 
 function render() {
     const completed = orders.filter(
@@ -117,4 +110,26 @@ document.querySelector("#app").addEventListener("click", (event) => {
     }
 });
 
-render();
+async function initialize() {
+    const app = document.querySelector("#app");
+
+    app.textContent = "Loading orders...";
+
+    try {
+        const response = await fetch("/api/orders");
+
+        if (!response.ok) {
+            throw new Error(`HTTP error: ${response.status}`);
+        }
+
+        orders = await response.json();
+
+        loadOrderStatuses();
+        render();
+    } catch (error) {
+        console.error("Failed to load orders:", error);
+        app.textContent = "Failed to load orders.";
+    }
+}
+
+initialize();
