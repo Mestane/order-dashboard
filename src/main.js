@@ -1,5 +1,6 @@
 import "./style.css";
 const APP_ENV = import.meta.env.VITE_APP_ENV ?? "Unknown";
+const WRITES_ENABLED = import.meta.env.VITE_ORDER_WRITES_ENABLED === "true";
 
 let orders = [];
 let updateInProgress = false;
@@ -30,16 +31,17 @@ function render() {
             </article>
         </section>
 
+        ${!WRITES_ENABLED ? '<p class="read-only-notice">Read-only demo mode</p>' : ""}
         <form id="order-form">
             <select name="platform" required
-                ${updateInProgress ? "disabled" : ""}>
+                ${updateInProgress || !WRITES_ENABLED ? "disabled" : ""}>
                 <option value="Shopify">Shopify</option>
                 <option value="Amazon">Amazon</option>
                 <option value="Etsy">Etsy</option>
             </select>
 
             <button type="submit"
-                ${updateInProgress ? "disabled" : ""}>
+                ${updateInProgress || !WRITES_ENABLED ? "disabled" : ""}>
                 Add Order
             </button>
         </form>
@@ -67,7 +69,7 @@ function render() {
                             <button
                                 data-id="${order.id}"
                                 data-action="complete"
-                                ${order.status === "Completed" || updateInProgress ? "disabled" : ""}>
+                                ${order.status === "Completed" || updateInProgress || !WRITES_ENABLED ? "disabled" : ""}>
                                 Complete
                             </button>
 
@@ -75,7 +77,7 @@ function render() {
                                 class="delete-button"
                                 data-id="${order.id}"
                                 data-action="delete"
-                                ${updateInProgress ? "disabled" : ""}>
+                                ${updateInProgress || !WRITES_ENABLED ? "disabled" : ""}>
                                 Delete
                             </button>
                         </td>

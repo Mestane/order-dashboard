@@ -1,4 +1,5 @@
 import { getSql } from "../../lib/db.js";
+import { canWriteOrders } from "../../lib/permissions.js";
 
 function getOrderId(request) {
     const url = new URL(request.url);
@@ -47,6 +48,13 @@ export async function GET(request) {
 }
 
 export async function PATCH(request) {
+    if (!canWriteOrders()) {
+        return Response.json(
+            { error: "Order modifications are disabled" },
+            { status: 403 },
+        );
+    }
+
     const id = getOrderId(request);
 
     if (!isValidOrderId(id)) {
@@ -93,6 +101,13 @@ export async function PATCH(request) {
 }
 
 export async function DELETE(request) {
+    if (!canWriteOrders()) {
+        return Response.json(
+            { error: "Order modifications are disabled" },
+            { status: 403 },
+        );
+    }
+
     const id = getOrderId(request);
 
     if (!isValidOrderId(id)) {
