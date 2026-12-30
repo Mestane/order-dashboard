@@ -2,38 +2,7 @@ import "./style.css";
 const APP_ENV = import.meta.env.VITE_APP_ENV ?? "Unknown";
 
 let orders = [];
-
-const STORAGE_KEY = "order-dashboard:completed-orders";
-
-function loadOrderStatuses() {
-    try {
-        const completedIds = JSON.parse(
-            localStorage.getItem(STORAGE_KEY) ?? "[]",
-        );
-
-        if (!Array.isArray(completedIds)) return;
-
-        for (const order of orders) {
-            if (completedIds.includes(order.id)) {
-                order.status = "Completed";
-            }
-        }
-    } catch (error) {
-        console.warn("Failed to load order statuses:", error);
-    }
-}
-
-function saveOrderStatuses() {
-    try {
-        const completedIds = orders
-            .filter((order) => order.status === "Completed")
-            .map((order) => order.id);
-
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(completedIds));
-    } catch (error) {
-        console.warn("Failed to save order statuses:", error);
-    }
-}
+let updateInProgress = false;
 
 function render() {
     const completed = orders.filter(
@@ -61,6 +30,20 @@ function render() {
             </article>
         </section>
 
+        <form id="order-form">
+            <select name="platform" required
+                ${updateInProgress ? "disabled" : ""}>
+                <option value="Shopify">Shopify</option>
+                <option value="Amazon">Amazon</option>
+                <option value="Etsy">Etsy</option>
+            </select>
+
+            <button type="submit"
+                ${updateInProgress ? "disabled" : ""}>
+                Add Order
+            </button>
+        </form>
+
         <table>
             <thead>
                 <tr>
@@ -81,9 +64,19 @@ function render() {
                             ${order.status}
                         </td>
                         <td>
-                            <button data-id="${order.id}"
-                                ${order.status === "Completed" ? "disabled" : ""}>
+                            <button
+                                data-id="${order.id}"
+                                data-action="complete"
+                                ${order.status === "Completed" || updateInProgress ? "disabled" : ""}>
                                 Complete
+                            </button>
+
+                            <button
+                                class="delete-button"
+                                data-id="${order.id}"
+                                data-action="delete"
+                                ${updateInProgress ? "disabled" : ""}>
+                                Delete
                             </button>
                         </td>
                     </tr>
@@ -95,17 +88,100 @@ function render() {
     `;
 }
 
-document.querySelector("#app").addEventListener("click", (event) => {
-    const button = event.target.closest("button[data-id]");
-    if (!button) return;
+document.querySelector("#app").addEventListener("click", async (event) => {
+    const button = event.target.closest("button[data-id][data-action]");
 
-    const order = orders.find(
-        (order) => order.id === Number(button.dataset.id),
-    );
+    if (!button || button.disabled || updateInProgress) return;
 
-    if (order && order.status === "Pending") {
-        order.status = "Completed";
-        saveOrderStatuses();
+    const id = Number(button.dataset.id);
+    const action = button.dataset.action;
+
+    if (!["complete", "delete"].includes(action)) return;
+
+    if (action === "delete" && !confirm(`Delete order #${id}?`)) {
+        return;
+    }
+
+    updateInProgress = true;
+    render();
+
+    try {
+        if (action === "complete") {
+            const response = await fetch(`/api/orders/${id}`, {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    status: "Completed",
+                }),
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error: ${response.status}`);
+            }
+
+            const updatedOrder = await response.json();
+
+            orders = orders.map((order) =>
+                order.id === id ? updatedOrder : order,
+            );
+        }
+
+        if (action === "delete") {
+            const response = await fetch(`/api/orders/${id}`, {
+                method: "DELETE",
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error: ${response.status}`);
+            }
+
+            orders = orders.filter((order) => order.id !== id);
+        }
+    } catch (error) {
+        console.error("Order operation failed:", error);
+        alert("Order operation failed.");
+    } finally {
+        updateInProgress = false;
+        render();
+    }
+});
+
+document.querySelector("#app").addEventListener("submit", async (event) => {
+    if (event.target.id !== "order-form") return;
+
+    event.preventDefault();
+
+    if (updateInProgress) return;
+
+    const formData = new FormData(event.target);
+    const platform = formData.get("platform");
+
+    updateInProgress = true;
+    render();
+
+    try {
+        const response = await fetch("/api/orders", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ platform }),
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP error: ${response.status}`);
+        }
+
+        const newOrder = await response.json();
+
+        orders.push(newOrder);
+    } catch (error) {
+        console.error("Failed to create order:", error);
+        alert("Failed to create order.");
+    } finally {
+        updateInProgress = false;
         render();
     }
 });
@@ -124,7 +200,6 @@ async function initialize() {
 
         orders = await response.json();
 
-        loadOrderStatuses();
         render();
     } catch (error) {
         console.error("Failed to load orders:", error);
