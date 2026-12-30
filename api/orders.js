@@ -1,4 +1,5 @@
 import { getSql } from "../lib/db.js";
+import { canWriteOrders } from "../lib/permissions.js";
 
 export async function GET() {
     try {
@@ -74,6 +75,13 @@ export async function PATCH(request) {
 }
 
 export async function POST(request) {
+    if (!canWriteOrders()) {
+        return Response.json(
+            { error: "Order modifications are disabled" },
+            { status: 403 },
+        );
+    }
+
     let body;
 
     try {
