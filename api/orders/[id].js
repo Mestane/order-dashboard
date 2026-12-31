@@ -1,5 +1,6 @@
 import { getSql } from "../../lib/db.js";
 import { canWriteOrders } from "../../lib/permissions.js";
+import { logger } from "../../lib/logger.js";
 
 function getOrderId(request) {
     const url = new URL(request.url);
@@ -38,7 +39,12 @@ export async function GET(request) {
             },
         });
     } catch (error) {
-        console.error("Failed to fetch order:", error.message);
+        logger.error("order.fetch.failed", {
+            method: "GET",
+            orderId: id,
+            status: 500,
+            errorType: error.name,
+        });
 
         return Response.json(
             { error: "Failed to fetch order" },
@@ -49,6 +55,11 @@ export async function GET(request) {
 
 export async function PATCH(request) {
     if (!canWriteOrders()) {
+        logger.warn("order.write.denied", {
+            method: "PATCH",
+            status: 403,
+        });
+
         return Response.json(
             { error: "Order modifications are disabled" },
             { status: 403 },
@@ -89,9 +100,20 @@ export async function PATCH(request) {
             return Response.json({ error: "Order not found" }, { status: 404 });
         }
 
+        logger.info("order.updated", {
+            method: "PATCH",
+            orderId: order.id,
+            orderStatus: order.status,
+            status: 200,
+        });
         return Response.json(order);
     } catch (error) {
-        console.error("Failed to update order:", error.message);
+        logger.error("order.update.failed", {
+            method: "PATCH",
+            orderId: id,
+            status: 500,
+            errorType: error.name,
+        });
 
         return Response.json(
             { error: "Failed to update order" },
@@ -102,6 +124,10 @@ export async function PATCH(request) {
 
 export async function DELETE(request) {
     if (!canWriteOrders()) {
+        logger.warn("order.write.denied", {
+            method: "DELETE",
+            status: 403,
+        });
         return Response.json(
             { error: "Order modifications are disabled" },
             { status: 403 },
@@ -127,9 +153,20 @@ export async function DELETE(request) {
             return Response.json({ error: "Order not found" }, { status: 404 });
         }
 
+        logger.info("order.deleted", {
+            method: "DELETE",
+            orderId: id,
+            status: 204,
+        });
+
         return new Response(null, { status: 204 });
     } catch (error) {
-        console.error("Failed to delete order:", error.message);
+        logger.error("error.delete.failed", {
+            method: "DELETE",
+            orderId: id,
+            status: 500,
+            errorType: error.name,
+        });
 
         return Response.json(
             { error: "Failed to delete order" },

@@ -1,5 +1,6 @@
 import { getSql } from "../lib/db.js";
 import { canWriteOrders } from "../lib/permissions.js";
+import { logger } from "../lib/logger.js";
 
 export async function GET() {
     try {
@@ -17,7 +18,11 @@ export async function GET() {
             },
         });
     } catch (error) {
-        console.error("Failed to fetch orders:", error.message);
+        logger.error("orders.fetch.failed", {
+            method: "GET",
+            status: 500,
+            errorType: error.name,
+        });
 
         return Response.json(
             { error: "Failed to fetch orders" },
@@ -76,6 +81,11 @@ export async function PATCH(request) {
 
 export async function POST(request) {
     if (!canWriteOrders()) {
+        logger.warn("order.write.denied", {
+            method: "POST",
+            status: 403,
+        });
+
         return Response.json(
             { error: "Order modifications are disabled" },
             { status: 403 },
@@ -105,11 +115,22 @@ export async function POST(request) {
             RETURNING id, platform, status, created_at
         `;
 
+        logger.info("order.created", {
+            method: "POST",
+            orderId: order.id,
+            orderStatus: order.platform,
+            status: 201,
+        });
+
         return Response.json(order, {
             status: 201,
         });
     } catch (error) {
-        console.error("Failed to create order:", error.message);
+        logger.error("order.create.failed", {
+            method: "POST",
+            status: 500,
+            errorType: error.name,
+        });
 
         return Response.json(
             { error: "Failed to create order" },
