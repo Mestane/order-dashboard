@@ -3,8 +3,12 @@ import { canWriteOrders } from "../lib/permissions.js";
 import { logger } from "../lib/logger.js";
 
 export async function GET() {
+    const handlerStart = performance.now();
+
     try {
         const sql = getSql();
+
+        const queryStart = performance.now();
 
         const orders = await sql`
             SELECT id, platform, status, created_at
@@ -12,11 +16,27 @@ export async function GET() {
             ORDER BY id
         `;
 
-        return Response.json(orders, {
+        const queryDuration = performance.now() - queryStart;
+
+        const response = Response.json(orders, {
+            status: 200,
             headers: {
                 "Cache-Control": "no-store",
             },
         });
+
+        const handlerDuration = performance.now() - handlerStart;
+
+        logger.info("orders.query.completed", {
+            method: "GET",
+            operation: "SELECT",
+            queryDurationMs: Number(queryDuration.toFixed(2)),
+            handlerDurationMs: Number(handlerDuration.toFixed(2)),
+            rowCount: orders.length,
+            status: 200,
+        });
+
+        return response;
     } catch (error) {
         logger.error("orders.fetch.failed", {
             method: "GET",
