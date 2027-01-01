@@ -51,54 +51,6 @@ export async function GET() {
     }
 }
 
-export async function PATCH(request) {
-    let body;
-
-    try {
-        body = await request.json();
-    } catch {
-        return Response.json({ error: "Invalid JSON body" }, { status: 400 });
-    }
-
-    const { id, status } = body ?? {};
-
-    if (
-        !Number.isInteger(id) ||
-        id < 1 ||
-        id > 2147483647 ||
-        !["Pending", "Completed"].includes(status)
-    ) {
-        return Response.json(
-            { error: "Invalid order ID or status" },
-            { status: 400 },
-        );
-    }
-
-    try {
-        const sql = getSql();
-
-        const [order] = await sql`
-            UPDATE orders
-            SET status = ${status}
-            WHERE id = ${id}
-            RETURNING id, platform, status, created_at
-        `;
-
-        if (!order) {
-            return Response.json({ error: "Order not found" }, { status: 404 });
-        }
-
-        return Response.json(order);
-    } catch (error) {
-        console.error("Failed to update order:", error.message);
-
-        return Response.json(
-            { error: "Failed to update order" },
-            { status: 500 },
-        );
-    }
-}
-
 export async function POST(request) {
     if (!canWriteOrders()) {
         logger.warn("order.write.denied", {
