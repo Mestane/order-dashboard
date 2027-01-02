@@ -10,7 +10,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test",
-    "test:watch": "node --test --watch"
+    "test:watch": "node --test --watch",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-lines=95 --test-coverage-branches=90 --test-coverage-functions=95",
+    "test:integration": "node --env-file=.env.test.local --test integration/orders.integration.js"
+
   },
   "devDependencies": {
     "vercel": "^69.10.0",

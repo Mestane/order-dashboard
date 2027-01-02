@@ -244,6 +244,7 @@ test("POST creates an order successfully", async (t) => {
     process.env.ORDER_WRITES_ENABLED = "true";
 
     const mockSql = mockSqlReturning(t, [mockOrder]);
+    const mockConsole = t.mock.method(console, "info", () => {});
 
     const request = createRequest("/api/orders", "POST", {
         platform: "Shopify",
@@ -253,10 +254,19 @@ test("POST creates an order successfully", async (t) => {
 
     assert.equal(response.status, 201);
     assert.deepEqual(await response.json(), mockOrder);
-
     assert.equal(mockSql.mock.callCount(), 1);
 
     assert.deepEqual(mockSql.mock.calls[0].arguments.slice(1), ["Shopify"]);
+
+    assert.equal(mockConsole.mock.callCount(), 1);
+
+    const logEntry = JSON.parse(mockConsole.mock.calls[0].arguments[0]);
+
+    assert.equal(logEntry.event, "order.created");
+    assert.equal(logEntry.method, "POST");
+    assert.equal(logEntry.orderId, 1001);
+    assert.equal(logEntry.platform, "Shopify");
+    assert.equal(logEntry.status, 201);
 });
 
 test("PATCH updates an order successfully", async (t) => {
@@ -410,4 +420,64 @@ test("DELETE returns 500 when deleting an order fails", async (t) => {
 
 test("collection endpoint must not expose legacy PATCH handler", () => {
     assert.equal("PATCH" in ordersApi, false);
+});
+
+test("PATCH rejects invalid order ID", async () => {
+    process.env.ORDER_WRITES_ENABLED = "true";
+
+    const request = createRequest("/api/orders/0", "PATCH", {
+        status: "Completed",
+    });
+
+    const response = await PATCH(request);
+
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), {
+        error: "Invalid order ID",
+    });
+});
+
+test("PATCH rejects invalid JSON body", async () => {
+    process.env.ORDER_WRITES_ENABLED = "true";
+
+    const request = new Request("http://localhost:3000/api/orders/1001", {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: "{",
+    });
+
+    const response = await PATCH(request);
+
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), {
+        error: "Invalid JSON body",
+    });
+});
+
+test("POST rejects null body", async () => {
+    process.env.ORDER_WRITES_ENABLED = "true";
+
+    const request = createRequest("/api/orders", "POST", null);
+
+    const response = await POST(request);
+
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), {
+        error: "Invalid platform",
+    });
+});
+
+test("PATCH rejects null body", async () => {
+    process.env.ORDER_WRITES_ENABLED = "true";
+
+    const request = createRequest("/api/orders/1001", "PATCH", null);
+
+    const response = await PATCH(request);
+
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), {
+        error: "Invalid status",
+    });
 });
