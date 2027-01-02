@@ -1,12 +1,13 @@
-import { getSql } from "../lib/db.js";
+import { db } from "../lib/db.js";
 import { canWriteOrders } from "../lib/permissions.js";
 import { logger } from "../lib/logger.js";
+import { isValidPlatform } from "../lib/validation.js";
 
 export async function GET() {
     const handlerStart = performance.now();
 
     try {
-        const sql = getSql();
+        const sql = db.getSql();
 
         const queryStart = performance.now();
 
@@ -74,12 +75,12 @@ export async function POST(request) {
 
     const { platform } = body ?? {};
 
-    if (!["Shopify", "Amazon", "Etsy"].includes(platform)) {
+    if (!isValidPlatform(platform)) {
         return Response.json({ error: "Invalid platform" }, { status: 400 });
     }
 
     try {
-        const sql = getSql();
+        const sql = db.getSql();
 
         const [order] = await sql`
             INSERT INTO orders (platform)
@@ -90,7 +91,7 @@ export async function POST(request) {
         logger.info("order.created", {
             method: "POST",
             orderId: order.id,
-            orderStatus: order.platform,
+            platform: order.platform,
             status: 201,
         });
 

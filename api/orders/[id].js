@@ -1,15 +1,12 @@
-import { getSql } from "../../lib/db.js";
+import { db } from "../../lib/db.js";
 import { canWriteOrders } from "../../lib/permissions.js";
 import { logger } from "../../lib/logger.js";
+import { isValidOrderId, isValidStatus } from "../../lib/validation.js";
 
 function getOrderId(request) {
     const url = new URL(request.url);
 
     return Number(url.pathname.split("/").at(-1));
-}
-
-function isValidOrderId(id) {
-    return Number.isInteger(id) && id >= 1 && id <= 2147483647;
 }
 
 export async function GET(request) {
@@ -20,7 +17,7 @@ export async function GET(request) {
     }
 
     try {
-        const sql = getSql();
+        const sql = db.getSql();
 
         const [order] = await sql`
             SELECT id, platform, status, created_at
@@ -82,12 +79,12 @@ export async function PATCH(request) {
 
     const { status } = body ?? {};
 
-    if (!["Pending", "Completed"].includes(status)) {
+    if (!isValidStatus(status)) {
         return Response.json({ error: "Invalid status" }, { status: 400 });
     }
 
     try {
-        const sql = getSql();
+        const sql = db.getSql();
 
         const [order] = await sql`
             UPDATE orders
@@ -141,7 +138,7 @@ export async function DELETE(request) {
     }
 
     try {
-        const sql = getSql();
+        const sql = db.getSql();
 
         const [order] = await sql`
             DELETE FROM orders
@@ -161,7 +158,7 @@ export async function DELETE(request) {
 
         return new Response(null, { status: 204 });
     } catch (error) {
-        logger.error("error.delete.failed", {
+        logger.error("order.delete.failed", {
             method: "DELETE",
             orderId: id,
             status: 500,
